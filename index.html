@@ -1759,6 +1759,37 @@
 
   <div id="toast" class="toast"></div>
 
-  <?!= include('Scripts'); ?>
+  <script>
+(async function loadPesantrenScripts() {
+  try {
+    const response = await fetch('./scripts.html');
+
+    if (!response.ok) {
+      throw new Error('Gagal memuat scripts.html: HTTP ' + response.status);
+    }
+
+    const html = await response.text();
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+
+    // Muat CSS yang terdapat di scripts.html
+    doc.querySelectorAll('style').forEach(style => {
+      document.head.appendChild(style.cloneNode(true));
+    });
+
+    // Jalankan JavaScript setelah file berhasil dimuat
+    doc.querySelectorAll('script').forEach(oldScript => {
+      const newScript = document.createElement('script');
+
+      newScript.textContent = oldScript.textContent;
+      document.body.appendChild(newScript);
+    });
+
+    console.log('[Pesantren Smart] Scripts berhasil dimuat.');
+
+  } catch (error) {
+    console.error('[Pesantren Smart] Gagal memuat Scripts:', error);
+  }
+})();
+</script>
 </body>
 </html>

@@ -55,6 +55,60 @@
 </style>
 
 <script>
+/* ================= GITHUB -> GAS WEB APP BRIDGE ================= */
+const BACKEND_EXEC_URL = 'https://script.google.com/macros/s/AKfycbyUltnudq0QJKY6Ngig6JrFgmO7AWNASQmCjgkk14ATJqfFcGvX2A-TBRxFkTMHkZr2/exec';
+
+(function installGasHttpBridge() {
+  if (typeof window.google !== 'undefined' && window.google.script && window.google.script.run) {
+    return;
+  }
+
+  function createRunner(successHandler, failureHandler) {
+    const onSuccess = typeof successHandler === 'function' ? successHandler : function () {};
+    const onFailure = typeof failureHandler === 'function' ? failureHandler : function () {};
+
+    return new Proxy({}, {
+      get(_target, fnName) {
+        if (fnName === 'withSuccessHandler') {
+          return (cb) => createRunner(cb, onFailure);
+        }
+        if (fnName === 'withFailureHandler') {
+          return (cb) => createRunner(onSuccess, cb);
+        }
+        return function (...args) {
+          fetch(BACKEND_EXEC_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: String(fnName), args: args })
+          })
+            .then(async (resp) => {
+              const text = await resp.text();
+              let data;
+              try {
+                data = JSON.parse(text);
+              } catch (_) {
+                throw new Error(text || ('HTTP ' + resp.status));
+              }
+              if (!resp.ok || (data && data.ok === false)) {
+                throw new Error((data && (data.error || data.message)) || ('HTTP ' + resp.status));
+              }
+              return data && Object.prototype.hasOwnProperty.call(data, 'result') ? data.result : data;
+            })
+            .then((result) => onSuccess(result))
+            .catch((err) => onFailure(err));
+        };
+      }
+    });
+  }
+
+  window.google = window.google || {};
+  window.google.script = {
+    get run() {
+      return createRunner(null, null);
+    }
+  };
+})();
+
 /* ==========================================
    PESANTREN SMART
    SCRIPTS - FULL ACTIVE MODULES + CLAY UI

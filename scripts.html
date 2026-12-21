@@ -54,6 +54,30 @@
   }
 </style>
 
+<!-- PERBAIKAN TAMPILAN DAFTAR PERIZINAN -->
+<style>
+@media screen and (min-width: 768px) {
+  #prmWorkspace .bonus-mobile-history {
+    display: none !important;
+  }
+
+  #prmWorkspace .desktop-table {
+    display: block !important;
+  }
+}
+
+@media screen and (max-width: 767px) {
+  #prmWorkspace .desktop-table {
+    display: none !important;
+  }
+
+  #prmWorkspace .bonus-mobile-history {
+    display: grid !important;
+    gap: 12px;
+  }
+}
+</style>
+
 <script>
 
 /* =====================================================

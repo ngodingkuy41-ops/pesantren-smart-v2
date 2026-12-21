@@ -1820,7 +1820,21 @@
       const actions = root.querySelector('.page-heading .table-actions');
       if (!actions) return;
 
-      let badge = actions.querySelector('[data-active-material-badge]');
+      // Hapus badge duplikat / lama (misal bawaan "Materi:" atau "Absen:" di luar patch)
+      actions.querySelectorAll('.status-pill').forEach(pill => {
+        if (pill.getAttribute('data-active-material-badge') === '1') return;
+        const txt = (pill.textContent || '').trim();
+        if (/^(Materi|Absen)\s*:/i.test(txt)) {
+          pill.remove();
+        }
+      });
+
+      const badges = actions.querySelectorAll('[data-active-material-badge="1"]');
+      badges.forEach((b, idx) => {
+        if (idx > 0) b.remove();
+      });
+
+      let badge = badges[0] || null;
       if (!matName) {
         if (badge) badge.remove();
         return;
@@ -1833,7 +1847,7 @@
         badge.style.cssText = 'background:rgba(15,118,110,0.12);color:#0f766e;font-weight:700;padding:6px 12px;border-radius:999px;box-shadow:inset 0 1px 2px rgba(255,255,255,0.85)';
         actions.prepend(badge);
       }
-      badge.textContent = 'Materi: ' + matName;
+      badge.textContent = 'Absen: ' + matName;
     };
 
     wrapped._badgePatched = true;
@@ -1845,4 +1859,3 @@
 </script>
 </body>
 </html>
-

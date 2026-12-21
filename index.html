@@ -1792,7 +1792,23 @@
 })();
 </script>
 
+
 <script>
+// ==========================================
+// PERBAIKAN TEKS JAVASCRIPT YANG BOCOR
+// ==========================================
+(function removeLeakedLoaderText() {
+  document.body.childNodes.forEach(node => {
+    if (
+      node.nodeType === Node.TEXT_NODE &&
+      node.textContent.includes('Gagal memuat Scripts:')
+    ) {
+      node.remove();
+    }
+  });
+})();
+
+// PATCH BADGE ABSENSI
 (function patchAttendanceBadgeWhenReady() {
   if (window.__PESANTREN_ABSEN_PATCH_INSTALLED__) return;
   window.__PESANTREN_ABSEN_PATCH_INSTALLED__ = true;
@@ -1801,12 +1817,28 @@
 
   function cleanupDuplicateBadges(root, keepEl) {
     if (!root) return;
-    const candidates = root.querySelectorAll('.status-pill, [data-active-material-badge]');
+
+    const candidates = root.querySelectorAll(
+      '.status-pill, [data-active-material-badge]'
+    );
+
     candidates.forEach(el => {
       if (el === keepEl) return;
-      if (el.classList && (el.classList.contains('locked') || el.classList.contains('active'))) return;
+
+      if (
+        el.classList &&
+        (
+          el.classList.contains('locked') ||
+          el.classList.contains('active')
+        )
+      ) return;
+
       const txt = (el.textContent || '').trim();
-      if (/^(Materi|Absen)\s*:/i.test(txt) || el.hasAttribute('data-active-material-badge')) {
+
+      if (
+        /^(Materi|Absen)\s*:/i.test(txt) ||
+        el.hasAttribute('data-active-material-badge')
+      ) {
         el.remove();
       }
     });
@@ -1814,10 +1846,14 @@
 
   function applyPatch() {
     const origRender = window.renderAttendanceStudents;
+
     if (typeof origRender !== 'function') {
-      if (++attempts < 120) setTimeout(applyPatch, 100);
+      if (++attempts < 120) {
+        setTimeout(applyPatch, 100);
+      }
       return;
     }
+
     if (origRender._absenBadgePatched) return;
 
     const wrapped = function(data) {
@@ -1825,25 +1861,44 @@
 
       const root = document.getElementById('attendanceWorkspace');
       const matSel = document.getElementById('attMaterial');
+
       if (!root) return;
 
-      const opt = (matSel && matSel.selectedIndex >= 0) ? matSel.options[matSel.selectedIndex] : null;
-      const matName = (opt && opt.value) ? (opt.text || '').trim() : '';
-      const actions = root.querySelector('.page-heading .table-actions');
+      const opt = (
+        matSel && matSel.selectedIndex >= 0
+      ) ? matSel.options[matSel.selectedIndex] : null;
+
+      const matName = (
+        opt && opt.value
+      ) ? (opt.text || '').trim() : '';
+
+      const actions = root.querySelector(
+        '.page-heading .table-actions'
+      );
+
       if (!actions) return;
 
-      // Hapus dulu semua badge lama/ganda di seluruh workspace
       cleanupDuplicateBadges(root, null);
 
       if (!matName) return;
 
       const badge = document.createElement('span');
+
       badge.className = 'status-pill';
       badge.setAttribute('data-active-material-badge', '1');
-      badge.style.cssText = 'background:rgba(15,118,110,0.12);color:#0f766e;font-weight:700;padding:6px 12px;border-radius:999px;box-shadow:inset 0 1px 2px rgba(255,255,255,0.85)';
+
+      badge.style.cssText =
+        'background:rgba(15,118,110,0.12);' +
+        'color:#0f766e;' +
+        'font-weight:700;' +
+        'padding:6px 12px;' +
+        'border-radius:999px;' +
+        'box-shadow:inset 0 1px 2px rgba(255,255,255,0.85)';
+
       badge.textContent = 'Absen: ' + matName;
 
       actions.prepend(badge);
+
       cleanupDuplicateBadges(root, badge);
     };
 

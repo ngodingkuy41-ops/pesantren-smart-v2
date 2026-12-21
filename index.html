@@ -1799,58 +1799,60 @@
 
 <script>
 (function patchAttendanceBadgeWhenReady() {
+  if (window.__PESANTREN_ABSEN_PATCH_INSTALLED__) return;
+  window.__PESANTREN_ABSEN_PATCH_INSTALLED__ = true;
+
   let attempts = 0;
+
+  function cleanupDuplicateBadges(root, keepEl) {
+    if (!root) return;
+    const candidates = root.querySelectorAll('.status-pill, [data-active-material-badge]');
+    candidates.forEach(el => {
+      if (el === keepEl) return;
+      if (el.classList && (el.classList.contains('locked') || el.classList.contains('active'))) return;
+      const txt = (el.textContent || '').trim();
+      if (/^(Materi|Absen)\s*:/i.test(txt) || el.hasAttribute('data-active-material-badge')) {
+        el.remove();
+      }
+    });
+  }
 
   function applyPatch() {
     const origRender = window.renderAttendanceStudents;
     if (typeof origRender !== 'function') {
-      if (++attempts < 80) setTimeout(applyPatch, 100);
+      if (++attempts < 120) setTimeout(applyPatch, 100);
       return;
     }
-    if (origRender._badgePatched) return;
+    if (origRender._absenBadgePatched) return;
 
     const wrapped = function(data) {
       origRender.call(this, data);
+
       const root = document.getElementById('attendanceWorkspace');
       const matSel = document.getElementById('attMaterial');
-      if (!root || !matSel || matSel.selectedIndex < 0) return;
+      if (!root) return;
 
-      const opt = matSel.options[matSel.selectedIndex];
+      const opt = (matSel && matSel.selectedIndex >= 0) ? matSel.options[matSel.selectedIndex] : null;
       const matName = (opt && opt.value) ? (opt.text || '').trim() : '';
       const actions = root.querySelector('.page-heading .table-actions');
       if (!actions) return;
 
-      // Hapus badge duplikat / lama (misal bawaan "Materi:" atau "Absen:" di luar patch)
-      actions.querySelectorAll('.status-pill').forEach(pill => {
-        if (pill.getAttribute('data-active-material-badge') === '1') return;
-        const txt = (pill.textContent || '').trim();
-        if (/^(Materi|Absen)\s*:/i.test(txt)) {
-          pill.remove();
-        }
-      });
+      // Hapus dulu semua badge lama/ganda di seluruh workspace
+      cleanupDuplicateBadges(root, null);
 
-      const badges = actions.querySelectorAll('[data-active-material-badge="1"]');
-      badges.forEach((b, idx) => {
-        if (idx > 0) b.remove();
-      });
+      if (!matName) return;
 
-      let badge = badges[0] || null;
-      if (!matName) {
-        if (badge) badge.remove();
-        return;
-      }
-
-      if (!badge) {
-        badge = document.createElement('span');
-        badge.className = 'status-pill';
-        badge.setAttribute('data-active-material-badge', '1');
-        badge.style.cssText = 'background:rgba(15,118,110,0.12);color:#0f766e;font-weight:700;padding:6px 12px;border-radius:999px;box-shadow:inset 0 1px 2px rgba(255,255,255,0.85)';
-        actions.prepend(badge);
-      }
+      const badge = document.createElement('span');
+      badge.className = 'status-pill';
+      badge.setAttribute('data-active-material-badge', '1');
+      badge.style.cssText = 'background:rgba(15,118,110,0.12);color:#0f766e;font-weight:700;padding:6px 12px;border-radius:999px;box-shadow:inset 0 1px 2px rgba(255,255,255,0.85)';
       badge.textContent = 'Absen: ' + matName;
+
+      actions.prepend(badge);
+      cleanupDuplicateBadges(root, badge);
     };
 
-    wrapped._badgePatched = true;
+    wrapped._absenBadgePatched = true;
     window.renderAttendanceStudents = wrapped;
   }
 

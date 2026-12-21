@@ -1228,22 +1228,65 @@ function askArchivePeriod(id) {
 
 /* ================= KELOMPOK ================= */
 function renderGroupsPage() {
-  el('pageContent').innerHTML = `
-    <div class="page-heading"><div><h1>Kelompok Pesantren</h1><p>Atur kelompok dan Musyrif penanggung jawab setiap periode.</p></div></div>
-    <div class="toolbar"><select id="groupPeriodFilter" class="filter-control" onchange="changeGroupPeriod()"><option value="">Memuat periode...</option></select><button type="button" class="action-button" onclick="openGroupForm()">+ Tambah Kelompok</button></div>
-    <div class="panel"><div id="groupTable"><div class="empty-state">Memuat kelompok...</div></div></div>
-  `;
-  google.script.run.withSuccessHandler(data => {
-    PERIOD_DATA = data || [];
-    const active = PERIOD_DATA.filter(p => p.Status === 'ACTIVE');
-    el('groupPeriodFilter').innerHTML = active.map(p => `<option value="${escapeHtml(p.ID)}">${escapeHtml(p.PeriodName)}</option>`).join('') || '<option value="">Belum ada periode aktif</option>';
-    if (!active.length) { SELECTED_PERIOD = ''; renderGroupTable(); return; }
-    if (!active.some(p => p.ID === SELECTED_PERIOD)) SELECTED_PERIOD = active[0].ID;
-    el('groupPeriodFilter').value = SELECTED_PERIOD;
-    loadGroups();
-  }).withFailureHandler(serverError).listPeriods(TOKEN);
-}
+  const pageRoot = el('pageContent');
+  if (!pageRoot) return;
 
+  pageRoot.innerHTML = `
+    <div class="page-heading">
+      <div>
+        <h1>Kelompok Pesantren</h1>
+        <p>Atur kelompok dan Musyrif penanggung jawab setiap periode.</p>
+      </div>
+    </div>
+    <div class="toolbar">
+      <select id="groupPeriodFilter" class="filter-control" onchange="changeGroupPeriod()">
+        <option value="">Memuat periode...</option>
+      </select>
+      <button type="button" class="action-button" onclick="openGroupForm()">+ Tambah Kelompok</button>
+    </div>
+    <div class="panel">
+      <div id="groupTable">
+        <div class="empty-state">Memuat kelompok...</div>
+      </div>
+    </div>
+  `;
+
+  google.script.run
+    .withSuccessHandler(data => {
+      // Abaikan respons jika pengguna sudah berpindah menu.
+      if (CURRENT_PAGE !== 'groups') return;
+
+      const periodSelect = el('groupPeriodFilter');
+      if (!periodSelect) return;
+
+      PERIOD_DATA = Array.isArray(data) ? data : [];
+
+      const active = PERIOD_DATA.filter(p => p.Status === 'ACTIVE');
+
+      periodSelect.innerHTML =
+        active.map(p =>
+          `<option value="${escapeHtml(p.ID)}">${escapeHtml(p.PeriodName)}</option>`
+        ).join('') || '<option value="">Belum ada periode aktif</option>';
+
+      if (!active.length) {
+        SELECTED_PERIOD = '';
+        GROUP_DATA = [];
+        renderGroupTable();
+        return;
+      }
+
+      if (!active.some(p => String(p.ID) === String(SELECTED_PERIOD))) {
+        SELECTED_PERIOD = active[0].ID;
+      }
+
+      periodSelect.value = SELECTED_PERIOD;
+      loadGroups();
+    })
+    .withFailureHandler(err => {
+      if (CURRENT_PAGE === 'groups') serverError(err);
+    })
+    .listPeriods(TOKEN);
+}
 function changeGroupPeriod() { SELECTED_PERIOD = el('groupPeriodFilter').value; loadGroups(); }
 
 function loadGroups() {
@@ -3270,12 +3313,43 @@ function renderAttendancePage() {
 }
 
 function applyAttendanceSetupData(data) {
-  ATTENDANCE_SETUP = data || { periods: [], groups: [], role: '' };
-  ATTENDANCE_IS_ADMIN = isSuperAdmin() || String(ATTENDANCE_SETUP.role || '').toUpperCase() === 'SUPER_ADMIN';
+  const workspace = el('attendanceWorkspace');
+  const periodSelect = el('attPeriod');
+
+  // Jangan proses jika halaman Penilaian sudah ditinggalkan.
+  if (!workspace || !periodSelect) return;
+
+  ATTENDANCE_SETUP = data || {
+    periods: [],
+    groups: [],
+    role: ''
+  };
+
+  ATTENDANCE_IS_ADMIN =
+    isSuperAdmin() ||
+    String(ATTENDANCE_SETUP.role || '').toUpperCase() === 'SUPER_ADMIN';
+
   const periods = ATTENDANCE_SETUP.periods || [];
-  if (!periods.length) { el('attendanceWorkspace').innerHTML = `<div class="panel"><div class="empty-state">Belum ada periode.</div></div>`; return; }
-  el('attPeriod').innerHTML = `<option value="">Pilih periode</option>` + periods.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}${p.isLocked ? ' - TERKUNCI' : ''}</option>`).join('');
-  el('attPeriod').value = periods[0].id;
+
+  if (!periods.length) {
+    workspace.innerHTML = `
+      <div class="panel">
+        <div class="empty-state">Belum ada periode.</div>
+      </div>
+    `;
+    return;
+  }
+
+  periodSelect.innerHTML =
+    `<option value="">Pilih periode</option>` +
+    periods.map(p =>
+      `<option value="${escapeHtml(p.id)}">
+        ${escapeHtml(p.name)}${p.isLocked ? ' - TERKUNCI' : ''}
+      </option>`
+    ).join('');
+
+  periodSelect.value = periods[0].id;
+
   changeAttendancePeriod();
 }
 
@@ -3460,12 +3534,19 @@ function renderPermitsPage() {
   callServerFn(
     ['getPermitSetup', 'getRankingAndReportSetup', 'getAttendanceSetup'],
     [TOKEN],
-    setup => {
-      showLoading(false);
-      PRM_SETUP = normalizeSetupPeriodsGroups_(setup);
+   setup => {
+  // Abaikan respons jika pengguna sudah berpindah dari halaman Perizinan.
+  const activePermitPage = ['permits', 'ranking', 'results'].includes(CURRENT_PAGE);
+  const workspace = el('prmWorkspace');
+  const periodFilter = el('prmPeriodFilter');
+
+  if (!activePermitPage || !workspace || !periodFilter) return;
+
+  showLoading(false);
+  PRM_SETUP = normalizeSetupPeriodsGroups_(setup);
       const periods = PRM_SETUP.periods || [];
       if (!periods.length) {
-        el('prmWorkspace').innerHTML = `<div class="panel" style="border-radius:24px"><div class="empty-state">Belum ada periode aktif.</div></div>`;
+        workspace.innerHTML = `<div class="panel" style="border-radius:24px"><div class="empty-state">Belum ada periode aktif.</div></div>`;
         return;
       }
       PRM_PERIOD_ID = (PRM_SETUP.selectedPeriodId && periods.some(p => p.id === PRM_SETUP.selectedPeriodId))
@@ -3473,7 +3554,7 @@ function renderPermitsPage() {
         : periods[0].id;
       PRM_GROUP_ID = adminMode ? 'ALL' : (PRM_SETUP.selectedGroupId || 'ALL');
 
-      el('prmPeriodFilter').innerHTML = periods.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('');
+      periodFilter.innerHTML = periods.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('');
       el('prmPeriodFilter').value = PRM_PERIOD_ID;
 
       prmFillGroups();
@@ -3517,22 +3598,63 @@ function prmChangeSearch() {
   prmRenderWorkspace();
 }
 
+
 function prmLoadData() {
   if (!PRM_PERIOD_ID) return;
+
+  // Simpan identitas permintaan saat ini.
+  const requestedPeriod = String(PRM_PERIOD_ID);
+  const requestedGroup = String(PRM_GROUP_ID || '');
+
+  // Pastikan halaman Perizinan masih aktif.
+  const activePermitPage = ['permits', 'ranking', 'results'].includes(CURRENT_PAGE);
+
+  if (!activePermitPage || !el('prmWorkspace')) return;
+
   showLoading(true);
+
   callServerFn(
     ['getPermitData'],
-    [TOKEN, PRM_PERIOD_ID, PRM_GROUP_ID],
+    [TOKEN, requestedPeriod, PRM_GROUP_ID],
     res => {
+      // Abaikan respons jika pengguna sudah berpindah halaman.
+      const stillOnPermitPage =
+        ['permits', 'ranking', 'results'].includes(CURRENT_PAGE);
+
+      if (!stillOnPermitPage || !el('prmWorkspace')) return;
+
+      // Abaikan respons dari periode atau kelompok yang sudah berubah.
+      if (
+        String(PRM_PERIOD_ID) !== requestedPeriod ||
+        String(PRM_GROUP_ID || '') !== requestedGroup
+      ) return;
+
       showLoading(false);
+
       PRM_DATA = {
         students: Array.isArray(res && res.students) ? res.students : [],
         records: Array.isArray(res && res.records) ? res.records : [],
-        summary: (res && res.summary) || { activeCount: 0, overdueCount: 0, notReturnedTotal: 0, returnedCount: 0 }
+        summary: (res && res.summary) || {
+          activeCount: 0,
+          overdueCount: 0,
+          notReturnedTotal: 0,
+          returnedCount: 0
+        }
       };
+
       prmRenderWorkspace();
     },
-    serverError
+    err => {
+      if (
+        ['permits', 'ranking', 'results'].includes(CURRENT_PAGE) &&
+        el('prmWorkspace') &&
+        String(PRM_PERIOD_ID) === requestedPeriod &&
+        String(PRM_GROUP_ID || '') === requestedGroup
+      ) {
+        showLoading(false);
+        serverError(err);
+      }
+    }
   );
 }
 

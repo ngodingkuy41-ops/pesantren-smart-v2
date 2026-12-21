@@ -3415,6 +3415,11 @@ function renderAttendanceStudents(data) {
   const isLocked = !!(data.session && data.session.isLocked);
   const canEdit = ATTENDANCE_IS_ADMIN || !isLocked;
 
+  const matSel = el('attMaterial');
+  const matName =
+    (data.material && (data.material.name || data.material.title)) ||
+    (matSel && matSel.selectedIndex > 0 ? matSel.options[matSel.selectedIndex].text : '');
+
   const rows = ATTENDANCE_STUDENTS.map((st, i) => `
     <tr>
       <td>${i + 1}</td>
@@ -3428,7 +3433,8 @@ function renderAttendanceStudents(data) {
     <div class="panel" style="margin-top:18px">
       <div class="page-heading" style="margin-bottom:14px">
         <div class="panel-title" style="margin:0">Daftar Kehadiran (${ATTENDANCE_STUDENTS.length} mahasiswa)</div>
-        <div class="table-actions">
+        <div class="table-actions" style="flex-wrap:wrap;gap:8px;align-items:center">
+          ${matName ? `<span class="status-pill" style="background:rgba(15,118,110,0.12);color:#0f766e;font-weight:700;padding:6px 12px;border-radius:999px;box-shadow:inset 0 1px 2px rgba(255,255,255,0.85)">Materi: ${escapeHtml(matName)}</span>` : ''}
           ${isLocked ? `<span class="status-pill locked">Terkunci</span>` : `<span class="status-pill active">Terbuka</span>`}
           ${ATTENDANCE_IS_ADMIN && isLocked ? `<button type="button" class="action-button secondary" onclick="askUnlockAttendanceSession()">Buka Kunci Materi</button>` : ''}
         </div>

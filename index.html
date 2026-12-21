@@ -1909,5 +1909,66 @@
   applyPatch();
 })();
 </script>
+  <style>
+  /* Sembunyikan tombol + Ajukan Izin di dalam kartu Daftar Perizinan (desktop & mobile) */
+  #perizinanPage .table-card button[onclick*="Izin"],
+  #perizinanPage .table-card button[onclick*="izin"],
+  [data-page="perizinan"] .card button[onclick*="Izin"],
+  [data-page="perizinan"] .card button[onclick*="izin"] {
+    display: none !important;
+  }
+</style>
+
+<script>
+(function keepTopAjukanIzinOnly() {
+  function isAjukanIzinBtn(el) {
+    if (!el || !el.matches || !el.matches('button, a, [role="button"]')) return false;
+    const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    return /^\+?\s*ajukan\s*izin$/i.test(txt);
+  }
+
+  function getTopScore(el) {
+    const rect = el.getBoundingClientRect();
+    const inHeader = !!el.closest('.page-heading, .page-header, .section-header, header');
+    const inListCard = !!el.closest('#daftarPerizinan, [id*="daftar"], .table-card, .table-wrap');
+    return (inHeader ? -10000 : 0) + (inListCard ? 10000 : 0) + rect.top;
+  }
+
+  function dedupe() {
+    const btns = Array.from(document.querySelectorAll('button, a, [role="button"]'))
+      .filter(isAjukanIzinBtn);
+
+    if (btns.length <= 1) return;
+
+    // Urutkan: yang paling atas & di header dapat prioritas dipertahankan
+    btns.sort((a, b) => getTopScore(a) - getTopScore(b));
+    const keep = btns[0];
+
+    keep.style.removeProperty('display');
+    for (let i = 1; i < btns.length; i++) {
+      btns[i].style.setProperty('display', 'none', 'important');
+    }
+  }
+
+  if (window.__KEEP_TOP_AJUKAN_IZIN_OBS__) {
+    window.__KEEP_TOP_AJUKAN_IZIN_OBS__.disconnect();
+  }
+
+  const obs = new MutationObserver(() => {
+    clearTimeout(window.__KEEP_TOP_AJUKAN_IZIN_TIMER__);
+    window.__KEEP_TOP_AJUKAN_IZIN_TIMER__ = setTimeout(dedupe, 50);
+  });
+
+  obs.observe(document.body || document.documentElement, {
+    childList: true,
+    subtree: true
+  });
+  window.__KEEP_TOP_AJUKAN_IZIN_OBS__ = obs;
+
+  document.addEventListener('DOMContentLoaded', dedupe);
+  window.addEventListener('resize', dedupe);
+  [100, 400, 1000, 2500].forEach(t => setTimeout(dedupe, t));
+})();
+</script>
 </body>
 </html>

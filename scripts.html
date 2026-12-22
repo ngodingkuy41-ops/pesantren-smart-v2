@@ -1508,20 +1508,33 @@ function loadStudents() {
   );
 }
 
+
 function renderStudentTable() {
   const root = el('studentTable');
   if (!root) return;
-  const search = (el('studentSearch')?.value || '').trim().toLowerCase();
+
+  const search = (el('studentSearch')?.value || '')
+    .trim()
+    .toLowerCase();
+
   const isAdmin = isSuperAdmin();
+
   const filtered = STUDENT_DATA.filter(s =>
     String(s.nim || '').toLowerCase().includes(search) ||
     String(s.fullName || s.name || '').toLowerCase().includes(search) ||
     String(s.groupName || '').toLowerCase().includes(search)
   );
+
   if (!filtered.length) {
-    root.innerHTML = `<div class="empty-state"><div class="empty-icon">${claySvgIcon('students')}</div>Belum ada mahasiswa pada periode/filter ini.</div>`;
+    root.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">${claySvgIcon('students')}</div>
+        Belum ada mahasiswa pada periode/filter ini.
+      </div>
+    `;
     return;
   }
+
   const rows = filtered.map((s, idx) => `
     <tr>
       <td>${idx + 1}</td>
@@ -1531,10 +1544,57 @@ function renderStudentTable() {
       <td>${escapeHtml(s.faculty || '—')}</td>
       <td>${escapeHtml(s.cohort || '—')}</td>
       <td>${escapeHtml(s.groupName || '—')}</td>
-      ${isAdmin ? `<td><div class="table-actions"><button type="button" class="icon-button" onclick="openStudentForm('${escapeJs_(s.id)}')">✎</button><button type="button" class="icon-button" onclick="removeStudentEnrollment('${escapeJs_(s.enrollmentId)}')">⊖</button></div></td>` : ''}
+      ${isAdmin ? `
+        <td>
+          <div class="table-actions">
+            <button
+              type="button"
+              class="icon-button"
+              onclick="openStudentForm('${escapeJs_(s.id)}')"
+            >✎</button>
+
+            <button
+              type="button"
+              class="icon-button"
+              onclick="removeStudentEnrollment('${escapeJs_(s.id)}','${escapeJs_(s.periodId || STUDENT_PERIOD)}')"
+            >⊖</button>
+          </div>
+        </td>
+      ` : ''}
     </tr>
   `).join('');
-  root.innerHTML = `<div class="desktop-table"><table class="data-table"><thead><tr><th>No.</th><th>NIM</th><th>Nama</th><th>Prodi</th><th>Fakultas</th><th>Angkatan</th><th>Kelompok</th>${isAdmin ? '<th>Aksi</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div><div class="data-card-list">${filtered.map((s, idx) => `<div class="data-item-card"><h3>${idx + 1}. ${escapeHtml(s.fullName || s.name)}</h3><p>NIM: ${escapeHtml(s.nim)} · Kelompok: ${escapeHtml(s.groupName || '—')}</p></div>`).join('')}</div>`;
+
+  root.innerHTML = `
+    <div class="desktop-table">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>No.</th>
+            <th>NIM</th>
+            <th>Nama</th>
+            <th>Prodi</th>
+            <th>Fakultas</th>
+            <th>Angkatan</th>
+            <th>Kelompok</th>
+            ${isAdmin ? '<th>Aksi</th>' : ''}
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+
+    <div class="data-card-list">
+      ${filtered.map((s, idx) => `
+        <div class="data-item-card">
+          <h3>${idx + 1}. ${escapeHtml(s.fullName || s.name)}</h3>
+          <p>
+            NIM: ${escapeHtml(s.nim)}
+            · Kelompok: ${escapeHtml(s.groupName || '—')}
+          </p>
+        </div>
+      `).join('')}
+    </div>
+  `;
 }
 
 function openStudentForm(id = '') {
@@ -1555,10 +1615,28 @@ function openStudentForm(id = '') {
   });
 }
 
-function removeStudentEnrollment(enrollmentId) {
+function removeStudentEnrollment(studentId, periodId) {
+  if (!studentId || !periodId) {
+    toast('ID mahasiswa atau periode tidak ditemukan.');
+    return;
+  }
+
   confirmAction('Keluarkan mahasiswa dari periode ini?', () => {
-    cacheClearPrefix('stuList:'); cacheClearPrefix('dash:'); showLoading(true);
-    google.script.run.withSuccessHandler(r => { showLoading(false); toast(r.message); loadStudents(); }).withFailureHandler(serverError).removeStudentFromPeriod(TOKEN, enrollmentId);
+    cacheClearPrefix('stuList:');
+    cacheClearPrefix('dash:');
+    showLoading(true);
+
+    google.script.run
+      .withSuccessHandler(r => {
+        showLoading(false);
+        toast(r.message || 'Mahasiswa berhasil dikeluarkan.');
+        loadStudents();
+      })
+      .withFailureHandler(err => {
+        showLoading(false);
+        serverError(err);
+      })
+      .removeStudentFromPeriod(TOKEN, studentId, periodId);
   });
 }
 

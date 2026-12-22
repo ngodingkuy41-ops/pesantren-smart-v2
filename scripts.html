@@ -1510,21 +1510,13 @@ function loadStudents() {
 
 
 
+
 function removeStudentEnrollment(studentId, periodId) {
   console.log('[DEBUG REMOVE STUDENT]', {
     studentId: studentId,
     periodId: periodId,
-    STUDENT_PERIOD: STUDENT_PERIOD,
-    studentData: STUDENT_DATA.find(s =>
-      String(s.id) === String(studentId)
-    )
+    STUDENT_PERIOD: STUDENT_PERIOD
   });
-
-  alert(
-    'Student ID: ' + studentId +
-    '\nPeriod ID: ' + periodId +
-    '\nSTUDENT_PERIOD: ' + STUDENT_PERIOD
-  );
 
   if (!studentId || !periodId) {
     toast('ID mahasiswa atau periode tidak ditemukan.');
@@ -1559,6 +1551,7 @@ function removeStudentEnrollment(studentId, periodId) {
     }
   );
 }
+
 
 function openStudentForm(id = '') {
   if (!isSuperAdmin()) return;

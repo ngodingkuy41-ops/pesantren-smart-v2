@@ -4670,4 +4670,112 @@ function vrDelete(id) {
     );
   });
 }
+  
+function renderStudentTable() {
+  const root = el('studentTable');
+  if (!root) return;
+
+  const search = (el('studentSearch')?.value || '')
+    .trim()
+    .toLowerCase();
+
+  const isAdmin = isSuperAdmin();
+
+  const filtered = (STUDENT_DATA || []).filter(s =>
+    String(s.nim || '').toLowerCase().includes(search) ||
+    String(s.fullName || s.name || '').toLowerCase().includes(search) ||
+    String(s.groupName || '').toLowerCase().includes(search)
+  );
+
+  if (!filtered.length) {
+    root.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">${claySvgIcon('students')}</div>
+        Belum ada mahasiswa pada periode/filter ini.
+      </div>
+    `;
+    return;
+  }
+
+  const rows = filtered.map((s, idx) => `
+    <tr>
+      <td>${idx + 1}</td>
+      <td>${escapeHtml(s.nim || '')}</td>
+      <td><strong>${escapeHtml(s.fullName || s.name || '')}</strong></td>
+      <td>${escapeHtml(s.studyProgram || '—')}</td>
+      <td>${escapeHtml(s.faculty || '—')}</td>
+      <td>${escapeHtml(s.cohort || '—')}</td>
+      <td>${escapeHtml(s.groupName || '—')}</td>
+
+      ${isAdmin ? `
+        <td>
+          <div class="table-actions">
+            <button
+              type="button"
+              class="icon-button"
+              onclick="openStudentForm('${escapeJs_(s.id)}')"
+              title="Edit mahasiswa"
+            >✎</button>
+
+            <button
+              type="button"
+              class="icon-button"
+              onclick="removeStudentEnrollment('${escapeJs_(s.id)}','${escapeJs_(s.periodId || STUDENT_PERIOD)}')"
+              title="Keluarkan dari periode"
+            >⊖</button>
+          </div>
+        </td>
+      ` : ''}
+    </tr>
+  `).join('');
+
+  root.innerHTML = `
+    <div class="desktop-table">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>No.</th>
+            <th>NIM</th>
+            <th>Nama</th>
+            <th>Prodi</th>
+            <th>Fakultas</th>
+            <th>Angkatan</th>
+            <th>Kelompok</th>
+            ${isAdmin ? '<th>Aksi</th>' : ''}
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+
+    <div class="data-card-list">
+      ${filtered.map((s, idx) => `
+        <div class="data-item-card">
+          <h3>${idx + 1}. ${escapeHtml(s.fullName || s.name || '')}</h3>
+          <p>
+            NIM: ${escapeHtml(s.nim || '')}
+            · Kelompok: ${escapeHtml(s.groupName || '—')}
+          </p>
+          ${isAdmin ? `
+            <div class="table-actions">
+              <button
+                type="button"
+                class="icon-button"
+                onclick="openStudentForm('${escapeJs_(s.id)}')"
+                title="Edit mahasiswa"
+              >✎</button>
+              <button
+                type="button"
+                class="icon-button"
+                onclick="removeStudentEnrollment('${escapeJs_(s.id)}','${escapeJs_(s.periodId || STUDENT_PERIOD)}')"
+                title="Keluarkan dari periode"
+              >⊖</button>
+            </div>
+          ` : ''}
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
 </script>

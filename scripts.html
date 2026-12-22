@@ -1509,92 +1509,55 @@ function loadStudents() {
 }
 
 
-function renderStudentTable() {
-  const root = el('studentTable');
-  if (!root) return;
 
-  const search = (el('studentSearch')?.value || '')
-    .trim()
-    .toLowerCase();
+function removeStudentEnrollment(studentId, periodId) {
+  console.log('[DEBUG REMOVE STUDENT]', {
+    studentId: studentId,
+    periodId: periodId,
+    STUDENT_PERIOD: STUDENT_PERIOD,
+    studentData: STUDENT_DATA.find(s =>
+      String(s.id) === String(studentId)
+    )
+  });
 
-  const isAdmin = isSuperAdmin();
-
-  const filtered = STUDENT_DATA.filter(s =>
-    String(s.nim || '').toLowerCase().includes(search) ||
-    String(s.fullName || s.name || '').toLowerCase().includes(search) ||
-    String(s.groupName || '').toLowerCase().includes(search)
+  alert(
+    'Student ID: ' + studentId +
+    '\nPeriod ID: ' + periodId +
+    '\nSTUDENT_PERIOD: ' + STUDENT_PERIOD
   );
 
-  if (!filtered.length) {
-    root.innerHTML = `
-      <div class="empty-state">
-        <div class="empty-icon">${claySvgIcon('students')}</div>
-        Belum ada mahasiswa pada periode/filter ini.
-      </div>
-    `;
+  if (!studentId || !periodId) {
+    toast('ID mahasiswa atau periode tidak ditemukan.');
     return;
   }
 
-  const rows = filtered.map((s, idx) => `
-    <tr>
-      <td>${idx + 1}</td>
-      <td>${escapeHtml(s.nim)}</td>
-      <td><strong>${escapeHtml(s.fullName || s.name)}</strong></td>
-      <td>${escapeHtml(s.studyProgram || '—')}</td>
-      <td>${escapeHtml(s.faculty || '—')}</td>
-      <td>${escapeHtml(s.cohort || '—')}</td>
-      <td>${escapeHtml(s.groupName || '—')}</td>
-      ${isAdmin ? `
-        <td>
-          <div class="table-actions">
-            <button
-              type="button"
-              class="icon-button"
-              onclick="openStudentForm('${escapeJs_(s.id)}')"
-            >✎</button>
+  confirmAction(
+    'Keluarkan mahasiswa dari periode ini?',
+    () => {
+      cacheClearPrefix('stuList:');
+      cacheClearPrefix('dash:');
+      showLoading(true);
 
-            <button
-              type="button"
-              class="icon-button"
-              onclick="removeStudentEnrollment('${escapeJs_(s.id)}','${escapeJs_(s.periodId || STUDENT_PERIOD)}')"
-            >⊖</button>
-          </div>
-        </td>
-      ` : ''}
-    </tr>
-  `).join('');
+      google.script.run
+        .withSuccessHandler(r => {
+          showLoading(false);
 
-  root.innerHTML = `
-    <div class="desktop-table">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>No.</th>
-            <th>NIM</th>
-            <th>Nama</th>
-            <th>Prodi</th>
-            <th>Fakultas</th>
-            <th>Angkatan</th>
-            <th>Kelompok</th>
-            ${isAdmin ? '<th>Aksi</th>' : ''}
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </div>
+          if (!r || r.success === false) {
+            toast(r?.message || 'Gagal mengeluarkan mahasiswa.');
+            return;
+          }
 
-    <div class="data-card-list">
-      ${filtered.map((s, idx) => `
-        <div class="data-item-card">
-          <h3>${idx + 1}. ${escapeHtml(s.fullName || s.name)}</h3>
-          <p>
-            NIM: ${escapeHtml(s.nim)}
-            · Kelompok: ${escapeHtml(s.groupName || '—')}
-          </p>
-        </div>
-      `).join('')}
-    </div>
-  `;
+          toast(r.message || 'Mahasiswa berhasil dikeluarkan dari periode.');
+          loadStudents();
+        })
+        .withFailureHandler(error => {
+          showLoading(false);
+          console.error('[REMOVE STUDENT ERROR]', error);
+          serverError(error);
+        })
+        .removeStudentFromPeriod(TOKEN, studentId, periodId);
+    }
+  );
 }
 
 function openStudentForm(id = '') {

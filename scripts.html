@@ -1616,30 +1616,46 @@ function openStudentForm(id = '') {
 }
 
 function removeStudentEnrollment(studentId, periodId) {
+  console.log('=== DEBUG REMOVE STUDENT ===');
+  console.log('Student ID:', studentId);
+  console.log('Period ID:', periodId);
+  console.log('STUDENT_PERIOD:', STUDENT_PERIOD);
+  console.log('============================');
+
   if (!studentId || !periodId) {
     toast('ID mahasiswa atau periode tidak ditemukan.');
     return;
   }
 
-  confirmAction('Keluarkan mahasiswa dari periode ini?', () => {
-    cacheClearPrefix('stuList:');
-    cacheClearPrefix('dash:');
-    showLoading(true);
+  confirmAction(
+    'Keluarkan mahasiswa dari periode ini?',
+    () => {
+      cacheClearPrefix('stuList:');
+      cacheClearPrefix('dash:');
+      showLoading(true);
 
-    google.script.run
-      .withSuccessHandler(r => {
-        showLoading(false);
-        toast(r.message || 'Mahasiswa berhasil dikeluarkan.');
-        loadStudents();
-      })
-      .withFailureHandler(err => {
-        showLoading(false);
-        serverError(err);
-      })
-      .removeStudentFromPeriod(TOKEN, studentId, periodId);
-  });
+      google.script.run
+        .withSuccessHandler(r => {
+          showLoading(false);
+          console.log('Remove response:', r);
+
+          if (!r || r.success === false) {
+            toast(r?.message || 'Gagal mengeluarkan mahasiswa.');
+            return;
+          }
+
+          toast(r.message || 'Mahasiswa berhasil dikeluarkan.');
+          loadStudents();
+        })
+        .withFailureHandler(error => {
+          showLoading(false);
+          console.error('Remove error:', error);
+          serverError(error);
+        })
+        .removeStudentFromPeriod(TOKEN, studentId, periodId);
+    }
+  );
 }
-
 function openStudentImport() {
   if (!isSuperAdmin()) return;
   const groups = (STUDENT_OPTIONS.groups || []).filter(g => String(g.periodId) === String(STUDENT_PERIOD));

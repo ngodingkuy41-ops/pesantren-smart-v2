@@ -1571,6 +1571,26 @@ function openStudentForm(id = '') {
   });
 }
 
+
+function removeStudentEnrollment(studentId, periodId) {
+
+  // ==========================================
+  // DIAGNOSTIK: MEMASTIKAN FUNGSI TERPANGGIL
+  // ==========================================
+
+  alert(
+    'FUNGSI DIAGNOSTIK AKTIF\n\n' +
+    'Student ID: ' + (studentId || '(kosong)') + '\n' +
+    'Period ID: ' + (periodId || '(kosong)') + '\n' +
+    'STUDENT_PERIOD: ' + (STUDENT_PERIOD || '(kosong)')
+  );
+
+  console.log('=== DEBUG REMOVE STUDENT ===');
+  console.log('Student ID:', studentId);
+  console.log('Period ID:', periodId);
+  console.log('STUDENT_PERIOD:', STUDENT_PERIOD);
+  console.log('============================');
+
   // ==========================================
   // VALIDASI PARAMETER
   // ==========================================
@@ -1652,7 +1672,6 @@ function openStudentForm(id = '') {
     }
   );
 }
-
 
 function openStudentImport() {
   if (!isSuperAdmin()) return;

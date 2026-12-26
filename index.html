@@ -1760,23 +1760,33 @@
   <div id="toast" class="toast"></div>
 
   <script>
+
 (async function loadPesantrenScripts() {
   try {
-    const response = await fetch('./scripts.html');
+    // Paksa browser mengambil scripts.html versi terbaru
+    const response = await fetch(
+      './scripts.html?v=' + Date.now(),
+      { cache: 'no-store' }
+    );
 
     if (!response.ok) {
-      throw new Error('Gagal memuat scripts.html: HTTP ' + response.status);
+      throw new Error(
+        'Gagal memuat scripts.html: HTTP ' + response.status
+      );
     }
 
     const html = await response.text();
-    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const doc = new DOMParser().parseFromString(
+      html,
+      'text/html'
+    );
 
-    // Muat CSS yang terdapat di scripts.html
+    // Muat CSS
     doc.querySelectorAll('style').forEach(style => {
       document.head.appendChild(style.cloneNode(true));
     });
 
-   // Jalankan JavaScript setelah file berhasil dimuat
+    // Jalankan JavaScript dari scripts.html
     doc.querySelectorAll('script').forEach(oldScript => {
       const newScript = document.createElement('script');
 
@@ -1784,12 +1794,23 @@
       document.body.appendChild(newScript);
     });
 
-    console.log('[Pesantren Smart] Scripts berhasil dimuat.');
+    console.log(
+      '[Pesantren Smart] Scripts terbaru berhasil dimuat.'
+    );
+
+    console.log({
+      fungsiDashboard: typeof renderDashboardWorkspace,
+      fungsiPanelMateri: typeof renderPendingMaterialsCard_
+    });
 
   } catch (error) {
-    console.error('[Pesantren Smart] Gagal memuat Scripts:', error);
+    console.error(
+      '[Pesantren Smart] Gagal memuat Scripts:',
+      error
+    );
   }
 })();
+
 </script>
 
 

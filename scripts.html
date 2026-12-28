@@ -3888,19 +3888,66 @@ function renderPermitsPage() {
 
 function prmFillGroups() {
   const sel = el('prmGroupFilter');
+
+  // Ambil kelompok yang sesuai dengan periode terpilih.
+  // Kelompok tanpa PeriodID tetap diperbolehkan seperti aturan backend.
+  const groups = (PRM_SETUP.groups || []).filter(g =>
+    !g.periodId ||
+    String(g.periodId) === String(PRM_PERIOD_ID)
+  );
+
+  // Mode Musyrif: tidak ada dropdown kelompok.
   if (!sel) {
-    PRM_GROUP_ID = isSuperAdmin() ? 'ALL' : (PRM_SETUP.selectedGroupId || 'ALL');
+    if (isSuperAdmin()) {
+      PRM_GROUP_ID = 'ALL';
+      return;
+    }
+
+    // Pertahankan kelompok jika memang terdaftar pada periode ini.
+    const currentGroupExists = groups.some(g =>
+      String(g.id) === String(PRM_GROUP_ID)
+    );
+
+    if (!currentGroupExists) {
+      // Pilih kelompok yang sesuai dengan periode baru.
+      PRM_GROUP_ID = groups.length
+        ? String(groups[0].id)
+        : 'ALL';
+    }
+
     return;
   }
-  const groups = (PRM_SETUP.groups || []).filter(g => !PRM_PERIOD_ID || String(g.periodId) === String(PRM_PERIOD_ID));
-  sel.innerHTML = `<option value="ALL">Semua Kelompok</option>` + groups.map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`).join('');
-  if (!groups.some(g => String(g.id) === String(PRM_GROUP_ID))) PRM_GROUP_ID = 'ALL';
+
+  // Mode Super Admin: tampilkan seluruh kelompok sesuai periode.
+  sel.innerHTML =
+    `<option value="ALL">Semua Kelompok</option>` +
+    groups.map(g =>
+      `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`
+    ).join('');
+
+  if (
+    PRM_GROUP_ID !== 'ALL' &&
+    !groups.some(g => String(g.id) === String(PRM_GROUP_ID))
+  ) {
+    PRM_GROUP_ID = 'ALL';
+  }
+
   sel.value = PRM_GROUP_ID;
 }
 
+
 function prmChangePeriod() {
-  PRM_PERIOD_ID = el('prmPeriodFilter') ? el('prmPeriodFilter').value : '';
-  PRM_GROUP_ID = isSuperAdmin() ? 'ALL' : (PRM_SETUP.selectedGroupId || 'ALL');
+  PRM_PERIOD_ID = el('prmPeriodFilter')
+    ? el('prmPeriodFilter').value
+    : '';
+
+  // Jangan menggunakan selectedGroupId lama.
+  // prmFillGroups akan menentukan kelompok yang sesuai
+  // dengan periode yang baru dipilih.
+  if (isSuperAdmin()) {
+    PRM_GROUP_ID = 'ALL';
+  }
+
   prmFillGroups();
   prmLoadData();
 }
